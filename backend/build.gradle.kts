@@ -33,8 +33,8 @@ dependencies {
 
     implementation("com.zaxxer:HikariCP:6.3.0")
     implementation("org.postgresql:postgresql:42.7.7")
-    implementation("org.flywaydb:flyway-core:11.10.0")
-    implementation("org.flywaydb:flyway-database-postgresql:11.10.0")
+    implementation("org.flywaydb:flyway-core:13.0.0")
+    implementation("org.flywaydb:flyway-database-postgresql:13.0.0")
     implementation("at.favre.lib:bcrypt:0.10.2")
     implementation("com.auth0:java-jwt:4.5.0")
     implementation("ch.qos.logback:logback-classic:1.5.18")
