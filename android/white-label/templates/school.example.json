@@ -1,0 +1,13 @@
+{
+  "schoolId": "00000000-0000-0000-0000-000000000000",
+  "tenantSlug": "escola-exemplo",
+  "appName": "Escola Exemplo",
+  "applicationId": "com.example.escola",
+  "primaryColor": "#14213D",
+  "secondaryColor": "#D4A017",
+  "apiBaseUrl": "https://api.example.com/api/v1/",
+  "supabaseUrl": "https://YOUR_PROJECT_REF.supabase.co",
+  "supabaseAnonKey": "YOUR_SUPABASE_ANON_KEY",
+  "versionCode": 1,
+  "versionName": "1.0.0"
+}

@@ -1,0 +1,1234 @@
+openapi: 3.1.0
+info:
+  title: Theos Platform API
+  version: 0.4.0
+  description: |
+    API REST multi-tenant da Theos Platform para gestão acadêmica, financeira,
+    aprendizagem, CRM, inteligência artificial, marketplace e sincronização offline.
+    As respostas usam o envelope `ApiEnvelope`. Todas as rotas protegidas exigem
+    um access token JWT e aplicam autorização por função e isolamento por tenant.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Desenvolvimento local
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Dashboard
+  - name: Academic
+  - name: Finance
+  - name: LMS
+  - name: CRM
+  - name: AI
+  - name: Marketplace
+  - name: Tenant
+  - name: Sync
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Autentica um usuário dentro de uma instituição
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Sessão criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/register/student:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Cria uma conta pública de estudante
+      operationId: registerStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterStudentRequest' }
+      responses:
+        '201':
+          description: Conta criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotaciona o refresh token e emite novo access token
+      operationId: refreshSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Sessão renovada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Retorna o usuário autenticado
+      operationId: currentUser
+      responses:
+        '200':
+          description: Usuário atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: Retorna indicadores principais da instituição
+      operationId: dashboardSummary
+      responses:
+        '200':
+          description: Resumo gerencial
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummaryEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /academic/setup:
+    get:
+      tags: [Academic]
+      summary: Lista referências necessárias para configurar turmas e operação acadêmica
+      operationId: academicSetup
+      responses:
+        '200':
+          description: Anos letivos, níveis, turnos, disciplinas, salas e períodos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AcademicSetupEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /academic/students:
+    get:
+      tags: [Academic]
+      summary: Lista alunos com paginação por cursor
+      operationId: listStudents
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Lista paginada de alunos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentListEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Academic]
+      summary: Cadastra um candidato ou aluno
+      operationId: createStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStudentRequest' }
+      responses:
+        '201':
+          description: Aluno criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /academic/classes:
+    get:
+      tags: [Academic]
+      summary: Lista turmas visíveis ao usuário
+      operationId: listClasses
+      responses:
+        '200':
+          description: Turmas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassListEnvelope' }
+    post:
+      tags: [Academic]
+      summary: Cria uma turma
+      operationId: createClass
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateClassRequest' }
+      responses:
+        '201':
+          description: Turma criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /academic/classes/{id}/students:
+    get:
+      tags: [Academic]
+      summary: Lista os alunos matriculados em uma turma
+      operationId: listClassStudents
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Alunos da turma
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentListEnvelope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /academic/enrollments:
+    post:
+      tags: [Academic]
+      summary: Matricula ou rematricula um aluno em uma turma
+      operationId: enrollStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEnrollmentRequest' }
+      responses:
+        '201':
+          description: Matrícula criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnrollmentEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /academic/attendance/sessions:
+    post:
+      tags: [Academic]
+      summary: Abre ou recupera uma chamada da turma para a data
+      operationId: openAttendanceSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenAttendanceRequest' }
+      responses:
+        '201':
+          description: Sessão de chamada aberta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /academic/attendance/sessions/{id}/records:
+    put:
+      tags: [Academic]
+      summary: Registra ou atualiza a presença dos alunos
+      operationId: markAttendance
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items: { $ref: '#/components/schemas/AttendanceMarkRequest' }
+      responses:
+        '200':
+          description: Chamada atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /academic/attendance/sessions/{id}/close:
+    post:
+      tags: [Academic]
+      summary: Fecha uma sessão de chamada
+      operationId: closeAttendanceSession
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Sessão fechada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionEnvelope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /academic/classes/{id}/diary:
+    get:
+      tags: [Academic]
+      summary: Lista o diário de classe de uma turma
+      operationId: listClassDiary
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Entradas do diário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassDiaryListEnvelope' }
+  /academic/diary:
+    post:
+      tags: [Academic]
+      summary: Cria ou atualiza uma entrada no diário de classe
+      operationId: saveClassDiary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassDiaryRequest' }
+      responses:
+        '201':
+          description: Entrada salva
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassDiaryEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /academic/grades:
+    post:
+      tags: [Academic]
+      summary: Lança uma nota com trilha de auditoria
+      operationId: recordGrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GradeRequest' }
+      responses:
+        '201':
+          description: Nota criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GradeEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /academic/students/{id}/grades:
+    get:
+      tags: [Academic]
+      summary: Lista notas de um aluno
+      operationId: listStudentGrades
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Notas do aluno
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GradeListEnvelope' }
+
+  /finance/invoices:
+    get:
+      tags: [Finance]
+      summary: Lista cobranças da instituição
+      operationId: listInvoices
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [DRAFT, OPEN, PAID, OVERDUE, CANCELLED, REFUNDED, NEGOTIATED]
+      responses:
+        '200':
+          description: Faturas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceListEnvelope' }
+    post:
+      tags: [Finance]
+      summary: Cria uma ou mais parcelas
+      operationId: createInvoices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInvoiceRequest' }
+      responses:
+        '201':
+          description: Faturas criadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceListEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /finance/payments/confirm:
+    post:
+      tags: [Finance]
+      summary: Confirma um pagamento de forma idempotente
+      operationId: confirmPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordPaymentRequest' }
+      responses:
+        '200':
+          description: Pagamento conciliado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceEnvelope' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /lms/courses:
+    get:
+      tags: [LMS]
+      summary: Lista cursos permitidos para o usuário
+      operationId: listCourses
+      responses:
+        '200':
+          description: Cursos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourseListEnvelope' }
+    post:
+      tags: [LMS]
+      summary: Cria um curso em rascunho
+      operationId: createCourse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCourseRequest' }
+      responses:
+        '201':
+          description: Curso criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourseEnvelope' }
+  /lms/courses/{id}/publish:
+    post:
+      tags: [LMS]
+      summary: Publica um curso após validações
+      operationId: publishCourse
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Curso publicado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourseEnvelope' }
+
+  /crm/leads:
+    get:
+      tags: [CRM]
+      summary: Lista oportunidades de matrícula
+      operationId: listLeads
+      responses:
+        '200':
+          description: Leads
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadListEnvelope' }
+    post:
+      tags: [CRM]
+      summary: Cria uma oportunidade de matrícula
+      operationId: createLead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLeadRequest' }
+      responses:
+        '201':
+          description: Lead criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadEnvelope' }
+  /crm/leads/{id}/status:
+    patch:
+      tags: [CRM]
+      summary: Atualiza o estágio de um lead
+      operationId: updateLeadStatus
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateLeadStatusRequest' }
+      responses:
+        '200':
+          description: Lead atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadEnvelope' }
+
+  /ai/jobs:
+    get:
+      tags: [AI]
+      summary: Lista tarefas de inteligência artificial da instituição
+      operationId: listAiJobs
+      responses:
+        '200':
+          description: Tarefas de IA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiJobListEnvelope' }
+    post:
+      tags: [AI]
+      summary: Enfileira uma tarefa de inteligência artificial
+      operationId: createAiJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAiJobRequest' }
+      responses:
+        '202':
+          description: Tarefa enfileirada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiJobEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /marketplace/offers:
+    get:
+      tags: [Marketplace]
+      summary: Lista ofertas do marketplace
+      operationId: listMarketplaceOffers
+      responses:
+        '200':
+          description: Ofertas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MarketplaceOfferListEnvelope' }
+    post:
+      tags: [Marketplace]
+      summary: Publica uma licença institucional de curso
+      operationId: createMarketplaceOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMarketplaceOfferRequest' }
+      responses:
+        '201':
+          description: Oferta criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MarketplaceOfferEnvelope' }
+
+  /tenant/brand:
+    get:
+      tags: [Tenant]
+      summary: Retorna a marca white-label da instituição
+      operationId: currentTenantBrand
+      responses:
+        '200':
+          description: Marca atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantBrandEnvelope' }
+    put:
+      tags: [Tenant]
+      summary: Atualiza a identidade visual e localização da instituição
+      operationId: updateTenantBrand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTenantBrandRequest' }
+      responses:
+        '200':
+          description: Marca atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantBrandEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /sync/push:
+    post:
+      tags: [Sync]
+      summary: Envia operações offline idempotentes
+      operationId: pushOfflineChanges
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPushRequest' }
+      responses:
+        '200':
+          description: Operações aceitas e rejeitadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPushEnvelope' }
+  /sync/pull:
+    get:
+      tags: [Sync]
+      summary: Retorna mudanças posteriores ao cursor
+      operationId: pullRemoteChanges
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200':
+          description: Mudanças remotas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPullEnvelope' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdPath:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    ValidationError:
+      description: Dados inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Unauthenticated:
+      description: Não autenticado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: Operação não permitida
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Conflict:
+      description: Conflito de estado ou idempotência
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    ApiMeta:
+      type: object
+      properties:
+        requestId: { type: [string, 'null'] }
+        nextCursor: { type: [string, 'null'] }
+        total: { type: [integer, 'null'], format: int64 }
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties: { type: string }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        data: { type: 'null' }
+        error: { $ref: '#/components/schemas/ApiError' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    LoginRequest:
+      type: object
+      required: [tenantSlug, email, password]
+      properties:
+        tenantSlug: { type: string, minLength: 2, example: bereano }
+        email: { type: string, format: email, example: admin@bereano.demo }
+        password: { type: string, format: password, example: '12345678' }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 32 }
+    RegisterStudentRequest:
+      type: object
+      required: [tenantSlug, name, email, password]
+      properties:
+        tenantSlug: { type: string }
+        name: { type: string, minLength: 2, maxLength: 160 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    Tenant:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        primaryColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+    User:
+      type: object
+      required: [id, tenantId, name, email, role, status]
+      properties:
+        id: { type: string, format: uuid }
+        tenantId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [STUDENT, GUARDIAN, TEACHER, SCHOOL_ADMIN, SCHOOL_OWNER, FINANCE, SECRETARY, SUPER_ADMIN]
+        status: { type: string, enum: [ACTIVE, INVITED, SUSPENDED, DELETED] }
+    Session:
+      type: object
+      required: [accessToken, refreshToken, expiresInSeconds, tenant, user]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresInSeconds: { type: integer, format: int64 }
+        tenant: { $ref: '#/components/schemas/Tenant' }
+        user: { $ref: '#/components/schemas/User' }
+    DashboardSummary:
+      type: object
+      required: [activeStudents, activeClasses, attendanceRate, openInvoicesCents, overdueInvoicesCents]
+      properties:
+        activeStudents: { type: integer }
+        activeClasses: { type: integer }
+        attendanceRate: { type: number, format: double }
+        openInvoicesCents: { type: integer, format: int64 }
+        overdueInvoicesCents: { type: integer, format: int64 }
+    Student:
+      type: object
+      required: [id, registrationNumber, name, status]
+      properties:
+        id: { type: string, format: uuid }
+        registrationNumber: { type: string }
+        name: { type: string }
+        email: { type: [string, 'null'], format: email }
+        status: { type: string }
+        className: { type: [string, 'null'] }
+        classId: { type: [string, 'null'], format: uuid }
+    CreateStudentRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+        email: { type: [string, 'null'], format: email }
+        birthDate: { type: [string, 'null'], format: date }
+        guardianName: { type: [string, 'null'] }
+        guardianEmail: { type: [string, 'null'], format: email }
+        guardianPhone: { type: [string, 'null'] }
+    Class:
+      type: object
+      required: [id, name, gradeLevel, shift, academicYear, studentCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        gradeLevel: { type: string }
+        shift: { type: string }
+        academicYear: { type: integer }
+        studentCount: { type: integer }
+    AcademicReference:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        code: { type: [string, 'null'] }
+        year: { type: [integer, 'null'] }
+    AcademicSetup:
+      type: object
+      required: [academicYears, gradeLevels, shifts, subjects, rooms, periods]
+      properties:
+        academicYears:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+        gradeLevels:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+        shifts:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+        subjects:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+        rooms:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+        periods:
+          type: array
+          items: { $ref: '#/components/schemas/AcademicReference' }
+    CreateClassRequest:
+      type: object
+      required: [name, gradeLevelId, shiftId, academicYearId]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        gradeLevelId: { type: string, format: uuid }
+        shiftId: { type: string, format: uuid }
+        academicYearId: { type: string, format: uuid }
+        roomId: { type: [string, 'null'], format: uuid }
+        capacity: { type: integer, minimum: 1, maximum: 200, default: 40 }
+    CreateEnrollmentRequest:
+      type: object
+      required: [studentId, classId]
+      properties:
+        studentId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+    Enrollment:
+      type: object
+      required: [id, studentId, classId, status, enrolledAt]
+      properties:
+        id: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        status: { type: string }
+        enrolledAt: { type: string, format: date-time }
+    OpenAttendanceRequest:
+      type: object
+      required: [classId, date]
+      properties:
+        classId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        subjectId: { type: [string, 'null'], format: uuid }
+        lessonContent: { type: [string, 'null'], maxLength: 4000 }
+    AttendanceMarkRequest:
+      type: object
+      required: [studentId, status]
+      properties:
+        studentId: { type: string, format: uuid }
+        status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+        note: { type: [string, 'null'], maxLength: 500 }
+    AttendanceSession:
+      type: object
+      required: [id, classId, date, status, records]
+      properties:
+        id: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        status: { type: string, enum: [OPEN, CLOSED, REOPENED] }
+        records:
+          type: array
+          items: { $ref: '#/components/schemas/AttendanceMarkRequest' }
+    ClassDiaryRequest:
+      type: object
+      required: [classId, subjectId, date, taughtContent]
+      properties:
+        classId: { type: string, format: uuid }
+        subjectId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        plannedContent: { type: [string, 'null'], maxLength: 4000 }
+        taughtContent: { type: string, minLength: 2, maxLength: 8000 }
+        homework: { type: [string, 'null'], maxLength: 4000 }
+        observations: { type: [string, 'null'], maxLength: 4000 }
+    ClassDiaryEntry:
+      type: object
+      required: [id, classId, subjectId, subjectName, date, taughtContent, teacherName]
+      properties:
+        id: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        subjectId: { type: string, format: uuid }
+        subjectName: { type: string }
+        date: { type: string, format: date }
+        plannedContent: { type: [string, 'null'] }
+        taughtContent: { type: string }
+        homework: { type: [string, 'null'] }
+        observations: { type: [string, 'null'] }
+        teacherName: { type: string }
+    GradeRequest:
+      type: object
+      required: [classId, studentId, assessmentName, score, maxScore]
+      properties:
+        classId: { type: string, format: uuid }
+        subjectId: { type: [string, 'null'], format: uuid }
+        studentId: { type: string, format: uuid }
+        periodId: { type: [string, 'null'], format: uuid }
+        termName: { type: [string, 'null'] }
+        assessmentName: { type: string }
+        score: { type: number, minimum: 0 }
+        maxScore: { type: number, exclusiveMinimum: 0 }
+        weight: { type: number, exclusiveMinimum: 0, default: 1 }
+        feedback: { type: [string, 'null'] }
+    Grade:
+      type: object
+      required: [id, studentId, assessmentName, score, maxScore, periodName]
+      properties:
+        id: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        assessmentName: { type: string }
+        score: { type: number }
+        maxScore: { type: number }
+        periodName: { type: string }
+        feedback: { type: [string, 'null'] }
+    Invoice:
+      type: object
+      required: [id, number, studentId, description, amountCents, dueDate, status]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        studentId: { type: string, format: uuid }
+        description: { type: string }
+        amountCents: { type: integer, format: int64 }
+        dueDate: { type: string, format: date }
+        status: { type: string }
+        pixCopyPaste: { type: [string, 'null'] }
+        boletoUrl: { type: [string, 'null'], format: uri }
+    CreateInvoiceRequest:
+      type: object
+      required: [studentId, description, amountCents, dueDate]
+      properties:
+        studentId: { type: string, format: uuid }
+        description: { type: string }
+        amountCents: { type: integer, format: int64, minimum: 1 }
+        dueDate: { type: string, format: date }
+        installments: { type: integer, minimum: 1, maximum: 24, default: 1 }
+        discountCents: { type: integer, format: int64, minimum: 0, default: 0 }
+    RecordPaymentRequest:
+      type: object
+      required: [invoiceId, gateway, gatewayPaymentId, amountCents, method]
+      properties:
+        invoiceId: { type: string, format: uuid }
+        gateway: { type: string }
+        gatewayPaymentId: { type: string }
+        amountCents: { type: integer, format: int64, minimum: 1 }
+        method: { type: string }
+    Course:
+      type: object
+      required: [id, title, status, priceCents, studentCount]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        priceCents: { type: integer, format: int64 }
+        studentCount: { type: integer }
+        progress: { type: [number, 'null'], format: double }
+    CreateCourseRequest:
+      type: object
+      required: [title, description, category, priceCents]
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string, minLength: 10 }
+        category: { type: string }
+        priceCents: { type: integer, format: int64, minimum: 0 }
+        certificateEnabled: { type: boolean, default: true }
+    Lead:
+      type: object
+      required: [id, name, source, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'] }
+        source: { type: string }
+        status: { type: string }
+        notes: { type: [string, 'null'] }
+    CreateLeadRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2 }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'] }
+        source: { type: string, default: MANUAL }
+        interestedCourseId: { type: [string, 'null'], format: uuid }
+        notes: { type: [string, 'null'] }
+    UpdateLeadStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [NEW, CONTACTED, QUALIFIED, WON, LOST] }
+    AiJob:
+      type: object
+      required: [id, jobType, status, inputJson, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        jobType: { type: string }
+        status: { type: string, enum: [QUEUED, RUNNING, COMPLETED, FAILED] }
+        inputJson: { type: string, description: JSON serializado }
+        outputJson: { type: [string, 'null'], description: JSON serializado }
+        createdAt: { type: string, format: date-time }
+    CreateAiJobRequest:
+      type: object
+      required: [jobType, inputJson]
+      properties:
+        jobType: { type: string }
+        inputJson: { type: string, maxLength: 131072, description: JSON serializado válido }
+    MarketplaceOffer:
+      type: object
+      required: [id, sellerTenantName, courseId, title, description, licenseType, priceCents, status]
+      properties:
+        id: { type: string, format: uuid }
+        sellerTenantName: { type: string }
+        courseId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        licenseType: { type: string }
+        priceCents: { type: integer, format: int64 }
+        status: { type: string }
+    CreateMarketplaceOfferRequest:
+      type: object
+      required: [courseId, title, description, licenseType, priceCents]
+      properties:
+        courseId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        licenseType: { type: string }
+        priceCents: { type: integer, format: int64, minimum: 1 }
+    TenantBrand:
+      type: object
+      required: [id, slug, name, primaryColor, secondaryColor, locale, timezone]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        primaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        logoUrl: { type: [string, 'null'], format: uri }
+        locale: { type: string }
+        timezone: { type: string }
+    UpdateTenantBrandRequest:
+      type: object
+      required: [name, primaryColor, secondaryColor]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+        primaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        logoUrl: { type: [string, 'null'], format: uri }
+        locale: { type: string, default: pt-MZ }
+        timezone: { type: string, default: Africa/Maputo }
+    SyncOperation:
+      type: object
+      required: [clientOperationId, entityType, entityId, operation, payloadJson, clientUpdatedAt]
+      properties:
+        clientOperationId: { type: string, maxLength: 160 }
+        entityType: { type: string, maxLength: 80 }
+        entityId: { type: string, maxLength: 160 }
+        operation: { type: string, maxLength: 40 }
+        payloadJson: { type: string, maxLength: 65536 }
+        clientUpdatedAt: { type: integer, format: int64 }
+    SyncPushRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/SyncOperation' }
+    SyncRejected:
+      type: object
+      required: [clientOperationId, code, message]
+      properties:
+        clientOperationId: { type: string }
+        code: { type: string }
+        message: { type: string }
+    SyncPushResponse:
+      type: object
+      required: [accepted, rejected]
+      properties:
+        accepted:
+          type: array
+          items: { type: string }
+        rejected:
+          type: array
+          items: { $ref: '#/components/schemas/SyncRejected' }
+    RemoteChange:
+      type: object
+      required: [id, entityType, entityId, operation, payloadJson, serverUpdatedAt]
+      properties:
+        id: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        operation: { type: string }
+        payloadJson: { type: string }
+        serverUpdatedAt: { type: integer, format: int64 }
+    SyncPullResponse:
+      type: object
+      required: [cursor, changes]
+      properties:
+        cursor: { type: string }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/RemoteChange' }
+
+    SessionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Session' }
+        error: { type: [object, 'null'] }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    UserEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/User' }
+        error: { type: [object, 'null'] }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    DashboardSummaryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DashboardSummary' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    AcademicSetupEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/AcademicSetup' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    StudentEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Student' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    StudentListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Student' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    ClassEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Class' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    ClassListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Class' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    EnrollmentEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Enrollment' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    AttendanceSessionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/AttendanceSession' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    ClassDiaryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ClassDiaryEntry' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    ClassDiaryListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ClassDiaryEntry' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    GradeEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Grade' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    GradeListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Grade' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    InvoiceEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Invoice' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    InvoiceListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    CourseEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Course' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    CourseListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Course' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    LeadEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Lead' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    LeadListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Lead' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    AiJobEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/AiJob' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    AiJobListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/AiJob' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    MarketplaceOfferEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MarketplaceOffer' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    MarketplaceOfferListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MarketplaceOffer' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    TenantBrandEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/TenantBrand' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    SyncPushEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SyncPushResponse' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
+    SyncPullEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SyncPullResponse' }
+        meta: { $ref: '#/components/schemas/ApiMeta' }
